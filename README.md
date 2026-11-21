@@ -192,6 +192,7 @@ refresh_interval_ms = 1000   # TUI auto-refresh and default monitor interval
 units = "celsius"            # celsius|fahrenheit (temperature display)
 history_length = 120         # samples kept in the TUI history graph
 update_check = true          # check GitHub for a newer release and show it in the TUI
+# sysfs_platform = "/sys/devices/platform/gigabyte_laptop"  # override platform path if needed
 
 [notifications]              # desktop alerts, off unless you turn them on
 enabled = false
@@ -208,8 +209,13 @@ gigabytectl config show                          # effective settings
 gigabytectl config keys                          # what can be set
 gigabytectl config get units
 gigabytectl config set notifications.enabled true
+gigabytectl config set sysfs_platform /sys/devices/platform/gigabyte_laptop
 sudo gigabytectl config set units celsius --system   # write /etc/gigabytectl/config.toml
 ```
+
+> **Platform path override:** Some kernels expose the driver under a different
+> platform name (e.g. `gigabyte_laptop` instead of `aorus_laptop`). If the default
+> doesn't work on your system, set `sysfs_platform` to the correct path.
 
 Settings are read from `~/.config/gigabytectl/config.toml` first, then
 `/etc/gigabytectl/config.toml`, so the root-run sync service can be configured too.

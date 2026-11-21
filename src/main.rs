@@ -25,6 +25,8 @@ use crate::{cli::Cli, config::Config};
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let config = Config::load();
+    // Configure the sysfs platform path before any hardware access.
+    sysfs::set_platform_path(config.sysfs_platform.as_deref());
     match cli.command {
         Some(command) => cli::run(command, &config),
         None => tui::run(config),

@@ -84,7 +84,7 @@ pub fn run() -> Result<bool> {
         if driver { Mark::Ok } else { Mark::Bad },
         "gigabyte-laptop-wmi",
         if driver {
-            format!("loaded ({})", sysfs::ROOT)
+            format!("loaded ({})", sysfs::platform_path())
         } else {
             sysfs::driver_missing_message()
         },

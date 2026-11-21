@@ -203,7 +203,7 @@ impl App {
         let mut app = Self {
             selected: 0,
             focus: Focus::Normal,
-            status: format!("Ready. Managing nodes in {}", sysfs::ROOT),
+            status: format!("Ready. Managing nodes in {}", sysfs::platform_path()),
             input: String::new(),
             editing: None,
             hw: HwState::default(),

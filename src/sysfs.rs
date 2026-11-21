@@ -35,6 +35,30 @@ sysfs_nodes! {
     LIGHT_SENSOR => "light_sensor",
 }
 
+/// Cached platform path set via [`set_platform_path`].
+static PLATFORM_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Returns the sysfs platform path to use.
+///
+/// When `config.sysfs_platform` is set it returns that value; otherwise it
+/// falls back to the built-in [`ROOT`]. This lets users override the path
+/// for kernels that expose a different platform name (e.g.
+/// `gigabyte_laptop` instead of `aorus_laptop`).
+pub fn platform_path() -> &'static str {
+    PLATFORM_PATH
+        .get_or_init(|| None)
+        .as_deref()
+        .unwrap_or(ROOT)
+}
+
+/// Configure the sysfs platform path before any hardware access.
+/// Call this once at startup after loading the config.
+pub fn set_platform_path(path: Option<&str>) {
+    if let Some(p) = path {
+        PLATFORM_PATH.get_or_init(|| Some(p.to_string()));
+    }
+}
+
 /// Fan modes, indexed by the value stored in [`FAN_MODE`].
 pub const FAN_MODES: [&str; 6] = ["Normal", "Silent", "Gaming", "Custom", "Auto", "Fixed"];
 /// Charging modes, indexed by the value stored in [`CHARGE_MODE`].
@@ -50,11 +74,11 @@ pub const CURVE_SPEED_RANGE: RangeInclusive<i32> = 0..=255;
 // --- Node access ---
 
 pub fn driver_present() -> bool {
-    Path::new(ROOT).exists()
+    Path::new(platform_path()).exists()
 }
 
 pub fn driver_missing_message() -> String {
-    format!("{ROOT} does not exist. Please install gigabyte-laptop-wmi and ensure it is running.")
+    format!("{} does not exist. Please install gigabyte-laptop-wmi and ensure it is running.", platform_path())
 }
 
 /// Reads a node as a trimmed string, or `None` if it is missing or unreadable.

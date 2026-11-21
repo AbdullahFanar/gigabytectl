@@ -114,6 +114,15 @@ pub struct Config {
     pub update_check: bool,
     /// Temperature alerts (disabled by default).
     pub notifications: Notifications,
+    /// Override the sysfs platform path (default: `/sys/devices/platform/aorus_laptop`).
+    ///
+    /// Some kernels expose the driver under a different platform name
+    /// (e.g. `gigabyte_laptop` instead of `aorus_laptop`). Set this to
+    /// the correct path if the default doesn't work on your system.
+    ///
+    /// Example: `gigabytectl config set sysfs_platform /sys/devices/platform/gigabyte_laptop`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sysfs_platform: Option<String>,
 }
 
 impl Default for Config {
@@ -124,13 +133,14 @@ impl Default for Config {
             history_length: 120,
             update_check: true,
             notifications: Notifications::default(),
+            sysfs_platform: None,
         }
     }
 }
 
 impl Config {
     /// Every key `config get`/`config set` understands.
-    pub const KEYS: [&'static str; 9] = [
+    pub const KEYS: [&'static str; 10] = [
         "refresh_interval_ms",
         "units",
         "history_length",
@@ -140,6 +150,7 @@ impl Config {
         "notifications.gpu_temp",
         "notifications.cooldown_secs",
         "notifications.poll_interval_secs",
+        "sysfs_platform",
     ];
 
     /// Loads the config from the user's directory, falling back to the
@@ -177,6 +188,7 @@ impl Config {
             "notifications.gpu_temp" => self.notifications.gpu_temp.to_string(),
             "notifications.cooldown_secs" => self.notifications.cooldown_secs.to_string(),
             "notifications.poll_interval_secs" => self.notifications.poll_interval_secs.to_string(),
+            "sysfs_platform" => self.sysfs_platform.clone().unwrap_or_default(),
             other => bail!("Unknown config key '{other}' (known keys: {})", Self::KEYS.join(", ")),
         })
     }
@@ -200,6 +212,11 @@ impl Config {
             "notifications.gpu_temp" => self.notifications.gpu_temp = parse_value(key, value)?,
             "notifications.cooldown_secs" => self.notifications.cooldown_secs = parse_value(key, value)?,
             "notifications.poll_interval_secs" => self.notifications.poll_interval_secs = parse_value(key, value)?,
+            "sysfs_platform" => {
+                let path = value.trim().to_string();
+                // Empty string clears the field (back to default).
+                self.sysfs_platform = if path.is_empty() { None } else { Some(path) };
+            }
             other => bail!("Unknown config key '{other}' (known keys: {})", Self::KEYS.join(", ")),
         }
         Ok(())
@@ -586,5 +603,36 @@ mod tests {
 
         let short_curve = Profile { fan_curve: Some(vec![[30, 40]]), ..Profile::default() };
         assert!(short_curve.apply().unwrap_err().to_string().contains("15 points"));
+    }
+
+    #[test]
+    fn sysfs_platform_defaults_to_none() {
+        let cfg: Config = toml::from_str("units = \"celsius\"").unwrap();
+        assert!(cfg.sysfs_platform.is_none());
+    }
+
+    #[test]
+    fn sysfs_platform_round_trips() {
+        let mut config = Config::default();
+        assert_eq!(config.get("sysfs_platform").unwrap(), "");
+        config.set("sysfs_platform", "/sys/devices/platform/gigabyte_laptop").unwrap();
+        assert_eq!(config.get("sysfs_platform").unwrap(), "/sys/devices/platform/gigabyte_laptop");
+        config.set("sysfs_platform", "").unwrap();
+        assert_eq!(config.get("sysfs_platform").unwrap(), "");
+    }
+
+    #[test]
+    fn sysfs_platform_serializes_when_set() {
+        let config = Config { sysfs_platform: Some("/custom/path".into()), ..Config::default() };
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(text.contains("sysfs_platform"));
+        assert!(text.contains("/custom/path"));
+    }
+
+    #[test]
+    fn sysfs_platform_omitted_when_none() {
+        let config = Config::default();
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(!text.contains("sysfs_platform"));
     }
 }
