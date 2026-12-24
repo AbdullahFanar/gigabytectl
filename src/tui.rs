@@ -52,8 +52,9 @@ fn ensure_root() -> Result<()> {
 
     match answer.trim().to_lowercase().as_str() {
         "" | "y" | "yes" => {
+            // Never returns: `run_sudo` exits the process itself, and its error
+            // type is `Infallible`, so control flow cannot continue here.
             system::run_sudo()?;
-            unreachable!("run_sudo replaces this process");
         }
         _ => {
             println!("Exiting.");
